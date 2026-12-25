@@ -292,7 +292,7 @@ select{
     <div class="top-left">
       <button class="icon mobile-menu" id="menuBtn" aria-label="Menu">☰</button>
       <b>PAP</b>
-      <span class="online">Online</span>
+      <span class="online">Puter AI</span>
     </div>
     <button class="icon" id="clearBtn" title="Clear current chat" aria-label="Clear current chat">⌫</button>
   </header>
@@ -343,6 +343,14 @@ select{
       </select>
     </div>
     <div class="setting">
+      <div class="setting-title">AI model</div>
+      <div class="setting-desc">Choose the model used for new replies. Availability and usage costs are controlled by Puter.</div>
+      <select id="model">
+        <option value="qwen/qwen3.8-flash">Qwen 3.8 Flash</option>
+        <option value="qwen/qwen4-max">Qwen 4 Max</option>
+      </select>
+    </div>
+    <div class="setting">
       <div class="setting-title">Memory</div>
       <div class="setting-desc">Your chats are saved locally in this browser.</div>
       <button class="danger" id="clearMemoryBtn">Clear all memory & chats</button>
@@ -356,11 +364,16 @@ select{
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "pap_chats_v4";
-  const LEGACY_KEYS = ["ppai_gemini_v3"];
+  const STORAGE_KEY = "pap_chats_v5";
+  const LEGACY_KEYS = ["pap_chats_v4", "ppai_gemini_v3"];
   const LANG_KEY = "pap_language";
   const THEME_KEY = "pap_theme";
-  const MODEL = "qwen/qwen3.8-flash";
+  const DEFAULT_MODEL = "qwen/qwen3.8-flash";
+  const MODEL_KEY = "pap_model";
+  const AVAILABLE_MODELS = [
+    { id: "qwen/qwen3.8-flash", label: "Qwen 3.8 Flash" },
+    { id: "qwen/qwen4-max", label: "Qwen 4 Max" }
+  ];
   const MAX_INPUT = 8000;
   const MAX_HISTORY = 40;
   const MAX_TITLE = 60;
@@ -377,6 +390,7 @@ select{
     chats: [],
     currentId: null,
     language: localStorage.getItem(LANG_KEY) || "auto",
+    model: localStorage.getItem(MODEL_KEY) || DEFAULT_MODEL,
     busy: false,
     abort: null
   };
@@ -402,20 +416,25 @@ select{
   }
 
   function loadChats() {
-    let raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      for (const k of LEGACY_KEYS) {
-        raw = localStorage.getItem(k);
-        if (raw) break;
+    const keysToTry = [STORAGE_KEY, ...LEGACY_KEYS];
+    for (const key of keysToTry) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      try {
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data)) continue;
+        const chats = data.map(sanitizeChat).filter(Boolean).slice(0, MAX_CHATS);
+        // Migrate to the new key without deleting the original data.
+        if (key !== STORAGE_KEY && chats.length) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(chats)); }
+          catch (err) { console.warn("PAP migration could not be saved:", err); }
+        }
+        return chats;
+      } catch (err) {
+        console.warn("PAP could not read saved chats from", key, err);
       }
     }
-    try {
-      const data = JSON.parse(raw || "[]");
-      if (!Array.isArray(data)) return [];
-      return data.map(sanitizeChat).filter(Boolean).slice(0, MAX_CHATS);
-    } catch {
-      return [];
-    }
+    return [];
   }
 
   function save() {
@@ -640,6 +659,7 @@ select{
   function clearMemory() {
     if (!confirm("Delete ALL saved chats and local memory from this browser?")) return;
     localStorage.removeItem(STORAGE_KEY);
+    for (const key of LEGACY_KEYS) localStorage.removeItem(key);
     state.chats = [];
     state.currentId = null;
     createChat();
@@ -673,7 +693,36 @@ select{
     if (typeof response === "string") return response;
     if (typeof response?.message?.content === "string") return response.message.content;
     if (typeof response?.text === "string") return response.text;
+    if (Array.isArray(response?.message?.content)) {
+      return response.message.content.map(part => part?.text || "").join("");
+    }
     return "";
+  }
+
+  async function requestAI(messages, signal) {
+    if (!window.puter?.ai?.chat) {
+      throw new Error("PUTER_NOT_READY");
+    }
+    const selected = AVAILABLE_MODELS.some(item => item.id === state.model)
+      ? state.model
+      : DEFAULT_MODEL;
+
+    // Puter.js handles provider authentication; no API key is stored in this app.
+    return await window.puter.ai.chat(messages, {
+      model: selected,
+      stream: false,
+      signal
+    });
+  }
+
+  function readableAIError(err) {
+    if (err?.name === "AbortError") return "Generation stopped.";
+    const raw = String(err?.message || "");
+    if (raw === "PUTER_NOT_READY") return "Puter connection is not ready. Check your internet connection and reload PAP.";
+    if (/auth|sign.?in|login|permission/i.test(raw)) return "Puter needs you to sign in or approve access. Open Puter and try again.";
+    if (/quota|limit|credit|payment|billing/i.test(raw)) return "The selected model may have reached its usage limit or require available Puter balance.";
+    if (/model|not found|unsupported/i.test(raw)) return "This model is currently unavailable. Choose another model in Settings.";
+    return "Connection error. Check your internet connection and Puter access, then try again.";
   }
 
   async function sendMessage(overrideText = null) {
@@ -704,17 +753,15 @@ select{
     state.abort = new AbortController();
 
     try {
-      const response = await puter.ai.chat(buildApiMessages(c), { model: MODEL, stream: false, signal: state.abort.signal });
+      const response = await requestAI(buildApiMessages(c), state.abort.signal);
       const answer = extractText(response) || "No response received.";
       c.messages.push({ role: "assistant", content: answer });
       c.updatedAt = Date.now();
       save();
       renderCurrent();
     } catch (err) {
-      const msg = err?.name === "AbortError"
-        ? "Generation stopped."
-        : "Connection error. Please try again.";
-      if (err?.name !== "AbortError") console.error(err);
+      const msg = readableAIError(err);
+      if (err?.name !== "AbortError") console.error("PAP AI request failed:", err);
       bubble.textContent = msg;
     } finally {
       setBusy(false);
@@ -765,6 +812,7 @@ select{
 
   function openSettings() {
     $("language").value = state.language;
+    $("model").value = state.model;
     $("settingsOverlay").style.display = "flex";
   }
 
@@ -775,6 +823,13 @@ select{
   function saveLanguage() {
     state.language = $("language").value;
     localStorage.setItem(LANG_KEY, state.language);
+  }
+
+  function saveModel() {
+    const selected = $("model").value;
+    if (!AVAILABLE_MODELS.some(item => item.id === selected)) return;
+    state.model = selected;
+    localStorage.setItem(MODEL_KEY, selected);
   }
 
   function toggleSidebar() { $("sidebar").classList.toggle("open"); }
@@ -828,6 +883,7 @@ select{
     $("closeSettingsBtn").addEventListener("click", closeSettings);
     $("settingsOverlay").addEventListener("click", e => { if (e.target === e.currentTarget) closeSettings(); });
     $("language").addEventListener("change", saveLanguage);
+    $("model").addEventListener("change", saveModel);
     $("clearMemoryBtn").addEventListener("click", clearMemory);
     $("themeBtn").addEventListener("click", toggleTheme);
     $("exportBtn").addEventListener("click", exportAll);
@@ -858,7 +914,9 @@ select{
   function init() {
     if (localStorage.getItem(THEME_KEY) === "dark") document.body.classList.add("dark");
     state.chats = loadChats();
+    if (!AVAILABLE_MODELS.some(item => item.id === state.model)) state.model = DEFAULT_MODEL;
     $("language").value = state.language;
+    $("model").value = state.model;
     if (!state.chats.length) {
       createChat();
     } else {
