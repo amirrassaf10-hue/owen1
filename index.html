@@ -271,14 +271,14 @@ select{
 <body>
 <aside class="sidebar" id="sidebar">
  <div class="brand"><span class="brand-mark">P</span>PAP AI</div>
- <button class="new" id="newBtn">＋ گفتگوی جدید</button>
- <input class="search" id="search" placeholder="جستجو در گفتگوها...">
+ <button class="new" id="newBtn">＋ New conversation</button>
+ <input class="search" id="search" placeholder="Search in conversations...">
  <div class="chat-list" id="chatList"></div>
  <div class="sidebar-bottom">
-  <button class="tool" id="settingsBtn">⚙ تنظیمات</button>
-  <button class="tool" id="themeBtn">◐ تغییر ظاهر</button>
-  <button class="tool" id="exportBtn">↓ خروجی همه گفتگوها</button>
-  <button class="tool" id="importBtn">↑ واردکردن گفتگوها</button>
+  <button class="tool" id="settingsBtn">⚙ settings</button>
+  <button class="tool" id="themeBtn">◐ Change Appearance</button>
+  <button class="tool" id="exportBtn">↓ Output of all conversations</button>
+  <button class="tool" id="importBtn">↑ Importing conversations</button>
  </div>
 </aside>
 
@@ -288,7 +288,7 @@ select{
    <button class="icon mobile-menu" id="menuBtn">☰</button>
    <b>PAP</b><span class="online">Online</span>
   </div>
-  <button class="icon" id="clearBtn" title="پاک‌کردن گفتگو">⌫</button>
+  <button class="icon" id="clearBtn" title="Delete conversation">⌫</button>
  </header>
 
  <section class="chat" id="chat">
@@ -303,12 +303,12 @@ select{
      accept=".txt,.html,.htm,text/plain,text/html" multiple hidden>
     <button class="attach-btn" id="attachBtn" title="پیوست فایل">＋</button>
     <textarea id="input" rows="1" maxlength="8000"
-     placeholder="پیام خود را بنویسید..."></textarea>
-    <button class="mic" id="micBtn" title="ورودی صوتی">◉</button>
-    <button class="stop" id="stopBtn" title="توقف پاسخ">■</button>
-    <button class="send" id="sendBtn" title="ارسال">↑</button>
+     placeholder="Write your message..."></textarea>
+    <button class="mic" id="micBtn" title="Audio Input">◉</button>
+    <button class="stop" id="stopBtn" title="Stop responding">■</button>
+    <button class="send" id="sendBtn" title="Send">↑</button>
    </div>
-   <div class="hint">Enter برای ارسال · Shift + Enter برای خط جدید · Ctrl + K گفتگوی جدید</div>
+   <div class="hint">Enter to send · Shift + Enter for a new line · Ctrl + K new conversation</div>div>
   </div>
  </footer>
 </main>
@@ -316,14 +316,14 @@ select{
 <div class="overlay" id="settingsOverlay">
  <div class="modal">
   <div class="modal-head">
-   <h2>تنظیمات PAP</h2>
+   <h2>settings PAP</h2>
    <button class="close" id="closeSettingsBtn">×</button>
   </div>
   <div class="setting">
-   <div class="setting-title">زبان پاسخ‌ها</div>
-   <div class="setting-desc">زبان مورد استفاده PAP برای پاسخ‌ها</div>
+   <div class="setting-title">language</div>
+   <div class="setting-desc">select</div>
    <select id="language">
-    <option value="auto">خودکار</option>
+    <option value="auto">auto</option>
     <option value="fa">فارسی</option>
     <option value="en">English</option>
     <option value="ar">العربية</option>
@@ -341,9 +341,9 @@ select{
    </select>
   </div>
   <div class="setting">
-   <div class="setting-title">ذخیره‌سازی</div>
-   <div class="setting-desc">گفتگوها در مرورگر ذخیره می‌شوند.</div>
-   <button class="danger" id="clearMemoryBtn">پاک‌کردن همه گفتگوها</button>
+   <div class="setting-title">save</div>
+   <div class="setting-desc">save in brower</div>
+   <button class="danger" id="clearMemoryBtn">delete</button>
   </div>
  </div>
 </div>
@@ -452,13 +452,13 @@ function loadChats(){
 function save(){
  const json=JSON.stringify(state.chats);
  if(json.length>MAX_STORAGE_BYTES){
-  alert("فضای ذخیره‌سازی تقریباً پر شده است. گفتگوها را خروجی بگیرید.");
+  alert("Storage space is nearly full. Export the conversations.");
   return false;
  }
  try{
   localStorage.setItem(STORAGE_KEY,json);
  }catch{
-  alert("ذخیره‌سازی مرورگر ناموفق بود.");
+  alert("Browser storage failed.");
   return false;
  }
  renderChats();
@@ -468,7 +468,7 @@ function save(){
 /* Chat management */
 function createChat(){
  const chat={
-  id:uid(),title:"گفتگوی جدید",messages:[],
+  id:uid(),title:"new",messages:[],
   createdAt:Date.now(),updatedAt:Date.now()
  };
  state.chats.unshift(chat);
@@ -491,7 +491,7 @@ function renderCurrent(){
  if(!chat||!chat.messages.length){
   box.append(el("div",{className:"welcome",id:"welcome"},[
    el("h1",{text:"PAP"}),
-   el("p",{text:"دستیار هوشمند شما؛ آماده پاسخ‌گویی، برنامه‌نویسی و تحلیل."})
+   el("p",{text:"Your intelligent assistant; ready to answer, program, and analyze."})
   ]));
   return;
  }
@@ -507,10 +507,10 @@ function groupName(time){
  const now=new Date();
  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  const days=Math.floor((start-date)/86400000);
- if(days<=0)return "امروز";
- if(days===1)return "دیروز";
- if(days<=7)return "هفت روز گذشته";
- return "قدیمی‌تر";
+ if(days<=0)return "Today";
+ if(days===1)return "Yesterday";
+ if(days<=7)return "The past seven days";
+ return "old";
 }
 
 function renderChats(){
@@ -519,7 +519,7 @@ function renderChats(){
  list.textContent="";
 
  const groups={
-  "امروز":[],"دیروز":[],"هفت روز گذشته":[],"قدیمی‌تر":[]
+  "Today":[],"Yesterday":[],"The past seven days":[],"old":[]
  };
 
  [...state.chats]
@@ -543,11 +543,11 @@ function renderChats(){
    },[
     el("div",{className:"chat-title",text:chat.title}),
     el("button",{
-     className:"mini",text:"✎",title:"تغییر نام",
+     className:"mini",text:"✎",title:"edit your name",
      onclick:e=>{e.stopPropagation();renameChat(chat.id)}
     }),
     el("button",{
-     className:"mini",text:"×",title:"حذف",
+     className:"mini",text:"×",title:"delete",
      onclick:e=>{e.stopPropagation();deleteChat(chat.id)}
     })
    ]);
@@ -559,7 +559,7 @@ function renderChats(){
 function renameChat(id){
  const chat=state.chats.find(c=>c.id===id);
  if(!chat)return;
- const name=prompt("نام گفتگو:",chat.title);
+ const name=prompt("name:",chat.title);
  if(name&&name.trim()){
   chat.title=name.trim().slice(0,MAX_TITLE);
   chat.updatedAt=Date.now();
@@ -569,7 +569,7 @@ function renameChat(id){
 }
 
 function deleteChat(id){
- if(!confirm("این گفتگو حذف شود؟"))return;
+ if(!confirm("Should this conversation be deleted?"))return;
  state.chats=state.chats.filter(c=>c.id!==id);
  if(!state.chats.length){
   state.currentId=null;
@@ -583,16 +583,16 @@ function deleteChat(id){
 
 function clearCurrentChat(){
  const chat=getCurrent();
- if(!chat||!confirm("گفتگوی فعلی پاک شود؟"))return;
+ if(!chat||!confirm("Delete the current conversation?"))return;
  chat.messages=[];
- chat.title="گفتگوی جدید";
+ chat.title="new";
  chat.updatedAt=Date.now();
  save();
  renderCurrent();
 }
 
 function clearMemory(){
- if(!confirm("تمام گفتگوهای ذخیره‌شده حذف شوند؟"))return;
+ if(!confirm("Delete all saved conversations?"))return;
  localStorage.removeItem(STORAGE_KEY);
  state.chats=[];
  state.currentId=null;
@@ -649,7 +649,7 @@ function renderCodeBlock(code,language){
    await navigator.clipboard.writeText(code);
    copy.textContent="Copied";
    setTimeout(()=>copy.textContent="Copy",1200);
-  }catch{alert("کپی در این مرورگر در دسترس نیست.")}
+  }catch{alert("Copying is not available in this browser.")}
  });
 
  download.addEventListener("click",()=>{
@@ -784,25 +784,25 @@ function addMessage(text,role,index=null,scroll=true,feedback=null){
   copy.onclick=async()=>{
    try{
     await navigator.clipboard.writeText(text);
-    copy.textContent="کپی شد";
-    setTimeout(()=>copy.textContent="کپی",1200);
-   }catch{alert("کپی در دسترس نیست.")}
+    copy.textContent="Copied";
+    setTimeout(()=>copy.textContent="Copy",1200);
+   }catch{alert("Copy not available.")}
   };
 
-  const read=el("button",{className:"action",text:"🔊 پخش"});
+  const read=el("button",{className:"action",text:"🔊 Play"});
   read.onclick=()=>{
    if(state.speech&&speechSynthesis.speaking&&!speechSynthesis.paused){
     pauseSpeech();
-    read.textContent="▶ ادامه";
+    read.textContent="▶ Continued";
    }else if(speechSynthesis.paused){
     resumeSpeech();
-    read.textContent="⏸ مکث";
+    read.textContent="⏸ Pause";
    }else{
     speakText(text,read);
    }
   };
 
-  const stop=el("button",{className:"action",text:"⏹ توقف"});
+  const stop=el("button",{className:"action",text:"⏹ Pause"});
   stop.onclick=()=>stopSpeech();
 
   const txt=el("button",{className:"action",text:"TXT"});
@@ -830,7 +830,7 @@ function addMessage(text,role,index=null,scroll=true,feedback=null){
   like.onclick=()=>setFeedback(index,"like");
   dislike.onclick=()=>setFeedback(index,"dislike");
 
-  const retry=el("button",{className:"action",text:"تلاش دوباره"});
+  const retry=el("button",{className:"action",text:"try agine"});
   retry.onclick=()=>retryMessage(index);
 
   actions.append(copy,read,stop,txt,html,like,dislike,retry);
@@ -933,12 +933,12 @@ async function readAttachments(files){
   const ext=file.name.split(".").pop().toLowerCase();
 
   if(!["txt","html","htm"].includes(ext)){
-   alert("فقط فایل TXT و HTML قابل پیوست است.");
+   alert("Only TXT and HTML files can be attached.");
    continue;
   }
 
   if(file.size>MAX_ATTACHMENT_SIZE){
-   alert("حجم هر فایل باید کمتر از ۵۰۰ کیلوبایت باشد.");
+   alert("The size of each file must be less than 500 kilobytes.");
    continue;
   }
 
@@ -946,7 +946,7 @@ async function readAttachments(files){
    const content=await file.text();
    state.attachments.push({name:file.name,content});
   }catch{
-   alert("خواندن فایل ناموفق بود: "+file.name);
+   alert("Reading the file failed: "+file.name);
   }
  }
  showAttachments();
@@ -971,7 +971,7 @@ async function sendMessage(overrideText=null){
  if(!text.trim())return;
 
  if(text.length>MAX_INPUT+1000000){
-  alert("حجم پیام و فایل‌ها بیش از حد مجاز است.");
+  alert("The size of the message and files exceeds the permitted limit.");
   return;
  }
 
@@ -1017,7 +1017,7 @@ async function sendMessage(overrideText=null){
    }
   );
 
-  const answer=extractText(response)||"پاسخی دریافت نشد.";
+  const answer=extractText(response)||"No response was received.";
 
   chat.messages.push({role:"assistant",content:answer,feedback:null});
   chat.updatedAt=Date.now();
@@ -1027,8 +1027,8 @@ async function sendMessage(overrideText=null){
 
  }catch(error){
   const message=error?.name==="AbortError"
-   ?"تولید پاسخ متوقف شد."
-   :"اتصال به سرویس ناموفق بود. اتصال اینترنت و دسترسی Puter را بررسی کنید.";
+   ?"Response generation stopped."
+   :"The connection to the service failed. Check internet connection and puter access.";
 
   if(error?.name!=="AbortError")console.error(error);
   bubble.textContent=message;
@@ -1072,7 +1072,7 @@ function detectLanguage(text){
 
 function speakText(text,button){
  if(!("speechSynthesis" in window)){
-  alert("پخش صدا در این مرورگر پشتیبانی نمی‌شود.");
+  alert("Audio playback is not supported in this browser.");
   return;
  }
 
@@ -1093,16 +1093,16 @@ function speakText(text,button){
 
  utterance.onend=()=>{
   state.speech=null;
-  if(button)button.textContent="🔊 پخش";
+  if(button)button.textContent="🔊 play";
  };
 
  utterance.onerror=()=>{
   state.speech=null;
-  if(button)button.textContent="🔊 پخش";
+  if(button)button.textContent="🔊 play";
  };
 
  speechSynthesis.speak(utterance);
- if(button)button.textContent="⏸ مکث";
+ if(button)button.textContent="⏸ Pause";
 }
 
 function pauseSpeech(){
@@ -1123,7 +1123,7 @@ function startVoice(){
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 
  if(!Recognition){
-  alert("ورودی صوتی در این مرورگر پشتیبانی نمی‌شود.");
+  alert("Audio input is not supported in this browser.");
   return;
  }
 
@@ -1198,7 +1198,7 @@ function importChats(){
   if(!file)return;
 
   if(file.size>10000000){
-   alert("فایل بیش از حد بزرگ است.");
+   alert("The file is too large.");
    return;
   }
 
@@ -1212,7 +1212,7 @@ function importChats(){
    renderCurrent();
 
   }catch{
-   alert("فایل گفتگو معتبر نیست.");
+   alert("The conversation file is not valid.");
   }
  };
 
